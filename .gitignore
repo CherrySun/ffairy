@@ -1,7 +1,1 @@
 node_modules/
-dist/
-out/
-.DS_Store
-src/assets/audio/*.mp3
-src/assets/audio/*.wav
-src/assets/flowers/

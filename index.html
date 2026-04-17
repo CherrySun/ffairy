@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>花仙子大赛 · Flower Fairy Championship</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <!-- Landing / Hero -->
+  <section id="hero" class="page active">
+    <div class="hero-bg"></div>
+    <div class="hero-content">
+      <div class="hero-crown">👑</div>
+      <h1 class="hero-title">花仙子大赛</h1>
+      <p class="hero-subtitle">Flower Fairy Championship</p>
+      <p class="hero-tagline">355种花 · 8个赛域 · 64位选手 · 1060位评审<br>每一朵都是花仙子，这一次我们选出心中的那一位</p>
+      <div class="hero-champion">
+        <div class="champion-reveal">
+          <span class="champion-emoji"><img src="images/茉莉.jpg" style="width:1.4em;height:1.4em;border-radius:50%;object-fit:cover;vertical-align:middle"></span>
+          <span class="champion-name">茉莉</span>
+          <span class="champion-score">532 : 528</span>
+          <span class="champion-desc">仅4票之差，本届花仙子冠军</span>
+        </div>
+      </div>
+      <div class="hero-quote">"花仙子，不是最高贵的那朵，是最多人心里装着的那朵。"</div>
+      <nav class="hero-nav">
+        <button onclick="navigateTo('phase0')" class="nav-btn phase0-btn">Phase 0 · 花卉科普</button>
+        <button onclick="navigateTo('phase1')" class="nav-btn phase1-btn">Phase 1 · 域内比拼</button>
+        <button onclick="navigateTo('phase2')" class="nav-btn phase2-btn">Phase 2 · 总决赛</button>
+        <button onclick="navigateTo('domains-intro')" class="nav-btn domains-btn">花域图鉴</button>
+        <button onclick="navigateTo('judges')" class="nav-btn judges-btn">评审团</button>
+      </nav>
+    </div>
+  </section>
+
+  <!-- Domains Intro -->
+  <section id="domains-intro" class="page">
+    <div class="page-header">
+      <button class="back-btn" onclick="goBack()">← 返回</button>
+      <h2>花域图鉴</h2>
+      <p class="phase-desc">355种花 · 64科 · 8大花域</p>
+    </div>
+    <div id="domains-intro-content"></div>
+  </section>
+
+  <!-- Phase 0: Domain Selection -->
+  <section id="phase0" class="page">
+    <div class="page-header">
+      <button class="back-btn" onclick="goBack()">← 返回</button>
+      <h2>Phase 0 · 花卉科普与八强选拔</h2>
+      <p class="phase-desc">355种花，8个赛域，每域选出8位代表</p>
+    </div>
+    <div class="domain-grid" id="phase0-grid"></div>
+  </section>
+
+  <!-- Phase 0 Domain Detail -->
+  <section id="phase0-detail" class="page">
+    <div class="page-header">
+      <button class="back-btn" onclick="goBack()">← 返回</button>
+      <h2 id="p0-domain-title"></h2>
+      <p id="p0-domain-desc" class="phase-desc"></p>
+    </div>
+    <div id="p0-finalists" class="finalists-grid"></div>
+    <h3 class="section-title">全部候选花卉</h3>
+    <div id="p0-all-flowers" class="flowers-gallery"></div>
+  </section>
+
+  <!-- Phase 1: Domain Tournaments -->
+  <section id="phase1" class="page">
+    <div class="page-header">
+      <button class="back-btn" onclick="goBack()">← 返回</button>
+      <h2>Phase 1 · 域内比拼</h2>
+      <p class="phase-desc">8域各7场花仙比拼，选出8位域代表</p>
+    </div>
+    <div class="domain-grid" id="phase1-grid"></div>
+  </section>
+
+  <!-- Phase 1 Domain Detail (bracket + matches) -->
+  <section id="phase1-detail" class="page">
+    <div class="page-header">
+      <button class="back-btn" onclick="goBack()">← 返回</button>
+      <h2 id="p1-domain-title"></h2>
+    </div>
+    <div id="p1-bracket" class="bracket-container"></div>
+    <div id="p1-matches" class="matches-list"></div>
+  </section>
+
+  <!-- Match Detail -->
+  <section id="match-detail" class="page">
+    <div class="page-header">
+      <button class="back-btn" id="match-back-btn">← 返回</button>
+      <h2 id="match-title"></h2>
+    </div>
+    <div id="match-content" class="match-content"></div>
+  </section>
+
+  <!-- Phase 2: Grand Finals -->
+  <section id="phase2" class="page">
+    <div class="page-header">
+      <button class="back-btn" onclick="goBack()">← 返回</button>
+      <h2>Phase 2 · 总决赛</h2>
+      <p class="phase-desc">8位域冠军的终极对决</p>
+    </div>
+    <div id="p2-bracket" class="bracket-container"></div>
+    <div id="p2-matches" class="matches-list"></div>
+  </section>
+
+  <!-- Judges -->
+  <section id="judges" class="page">
+    <div class="page-header">
+      <button class="back-btn" onclick="goBack()">← 返回</button>
+      <h2>评审团</h2>
+      <p class="phase-desc">15个群体，1060位虚拟评审</p>
+    </div>
+    <div id="judges-grid" class="judges-grid"></div>
+  </section>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
