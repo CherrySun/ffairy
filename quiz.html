@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>花卉猜猜猜 🌸</title>
+<style>
+/* ─── Reset & Base ─────────────────────────────── */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  height: 100%; overflow: hidden;
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: #0a0a1a;
+  color: #fff;
+}
+body { display: flex; flex-direction: column; }
+
+/* ─── Screens ──────────────────────────────────── */
+.screen { display: none; flex-direction: column; height: 100%; }
+.screen.active { display: flex; }
+
+/* ─── Start Screen ─────────────────────────────── */
+#start-screen {
+  justify-content: center; align-items: center; text-align: center;
+  background: linear-gradient(135deg, #1a0a2e 0%, #16213e 50%, #0a3d2e 100%);
+  gap: 24px; padding: 32px;
+}
+#start-screen h1 {
+  font-size: 42px; font-weight: 800;
+  background: linear-gradient(135deg, #ff6b9d, #c44dff, #6bbaff);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+#start-screen p { font-size: 16px; color: #aaa; max-width: 320px; line-height: 1.6; }
+
+.mode-buttons { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 300px; }
+.mode-btn {
+  padding: 16px 24px; border: 2px solid rgba(255,255,255,0.15); border-radius: 16px;
+  background: rgba(255,255,255,0.05); color: #fff; font-size: 17px; font-weight: 600;
+  cursor: pointer; transition: all 0.3s;
+  display: flex; align-items: center; gap: 12px;
+}
+.mode-btn:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.3); transform: translateY(-2px); }
+.mode-btn .emoji { font-size: 24px; }
+.mode-btn .label { text-align: left; }
+.mode-btn .label small { display: block; font-size: 12px; color: #999; font-weight: 400; margin-top: 2px; }
+
+/* ─── Game Screen ──────────────────────────────── */
+#game-screen { position: relative; background: #0a0a1a; }
+
+.game-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 20px; background: rgba(255,255,255,0.05);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  flex-shrink: 0;
+}
+.game-header .progress { font-size: 14px; color: #aaa; }
+.game-header .score { font-size: 16px; font-weight: 700; color: #ffd700; }
+.progress-bar { height: 3px; background: rgba(255,255,255,0.08); flex-shrink: 0; }
+.progress-bar-fill { height: 100%; background: linear-gradient(90deg, #ff6b9d, #c44dff); transition: width 0.5s ease; }
+
+.game-body {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  padding: 20px; gap: 20px; overflow: hidden;
+  justify-content: center;
+}
+
+.flower-image-wrap {
+  width: min(280px, 70vw); height: min(280px, 70vw);
+  border-radius: 24px; overflow: hidden; position: relative;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+  flex-shrink: 0;
+}
+.flower-image-wrap img {
+  width: 100%; height: 100%; object-fit: cover;
+  transition: transform 0.5s ease;
+}
+.flower-image-wrap::after {
+  content: ''; position: absolute; inset: 0;
+  border-radius: 24px; border: 2px solid rgba(255,255,255,0.1);
+  pointer-events: none;
+}
+
+.question-text { font-size: 20px; font-weight: 700; text-align: center; flex-shrink: 0; }
+
+.options {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  width: 100%; max-width: 360px; flex-shrink: 0;
+}
+.option-btn {
+  padding: 14px 12px; border: 2px solid rgba(255,255,255,0.12); border-radius: 14px;
+  background: rgba(255,255,255,0.06); color: #fff; font-size: 16px; font-weight: 600;
+  cursor: pointer; transition: all 0.25s; text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.option-btn:active { transform: scale(0.96); }
+.option-btn.correct {
+  background: rgba(34,197,94,0.25); border-color: #22c55e;
+  animation: pulse-correct 0.5s ease;
+}
+.option-btn.wrong {
+  background: rgba(239,68,68,0.25); border-color: #ef4444;
+  animation: shake 0.4s ease;
+}
+.option-btn.reveal-correct {
+  background: rgba(34,197,94,0.15); border-color: rgba(34,197,94,0.5);
+}
+.option-btn.disabled { pointer-events: none; opacity: 0.5; }
+
+@keyframes pulse-correct {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+/* ─── Result Overlay (correct / wrong) ─────────── */
+.result-overlay {
+  position: absolute; inset: 0; z-index: 20;
+  display: none; justify-content: center; align-items: center;
+  pointer-events: none;
+}
+.result-overlay.active { display: flex; }
+.result-icon {
+  font-size: 100px;
+  animation: result-pop 0.6s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes result-pop {
+  0% { transform: scale(0) rotate(-20deg); opacity: 0; }
+  60% { transform: scale(1.2) rotate(5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+/* ─── Confetti Canvas ──────────────────────────── */
+#confetti-canvas {
+  position: absolute; inset: 0; z-index: 15; pointer-events: none;
+}
+
+/* ─── Knowledge Card ───────────────────────────── */
+.card-overlay {
+  position: absolute; inset: 0; z-index: 30;
+  background: rgba(0,0,0,0.85); backdrop-filter: blur(12px);
+  display: none; justify-content: center; align-items: center;
+  padding: 20px;
+}
+.card-overlay.active { display: flex; }
+
+.knowledge-card {
+  width: 100%; max-width: 380px; max-height: 90vh;
+  background: linear-gradient(145deg, #1a1a2e, #16213e);
+  border-radius: 24px; overflow-y: auto; overflow-x: hidden;
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  animation: card-slide-up 0.5s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes card-slide-up {
+  from { transform: translateY(60px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.card-image {
+  width: 100%; height: 200px; object-fit: cover;
+  border-radius: 24px 24px 0 0;
+}
+.card-body { padding: 24px; }
+.card-name-row {
+  display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; flex-wrap: wrap;
+}
+.card-name-zh { font-size: 28px; font-weight: 800; }
+.card-name-en { font-size: 16px; color: #aaa; font-style: italic; }
+
+.card-meta {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  margin: 16px 0; padding: 16px; border-radius: 14px;
+  background: rgba(255,255,255,0.04);
+}
+.card-meta-item { display: flex; flex-direction: column; gap: 2px; }
+.card-meta-label { font-size: 11px; color: #888; text-transform: uppercase; }
+.card-meta-value { font-size: 14px; font-weight: 600; }
+
+.card-floral { margin: 12px 0; padding: 12px 16px; border-left: 3px solid #c44dff; background: rgba(196,77,255,0.06); border-radius: 0 10px 10px 0; }
+.card-floral-label { font-size: 11px; color: #c44dff; margin-bottom: 4px; }
+.card-floral-text { font-size: 15px; font-weight: 600; }
+
+.card-story { margin-top: 16px; }
+.card-story-label { font-size: 12px; color: #888; margin-bottom: 6px; display: flex; align-items: center; gap: 4px; }
+.card-story-text { font-size: 14px; line-height: 1.7; color: #ccc; }
+
+.card-next-btn {
+  display: block; width: 100%; margin-top: 20px; padding: 14px;
+  border: none; border-radius: 14px; font-size: 16px; font-weight: 700;
+  cursor: pointer; color: #fff;
+  background: linear-gradient(135deg, #ff6b9d, #c44dff);
+  transition: transform 0.2s;
+}
+.card-next-btn:active { transform: scale(0.97); }
+
+/* ─── Result Screen ────────────────────────────── */
+#result-screen {
+  justify-content: center; align-items: center; text-align: center;
+  background: linear-gradient(135deg, #1a0a2e 0%, #16213e 50%, #0a3d2e 100%);
+  gap: 20px; padding: 32px;
+}
+.result-score { font-size: 64px; font-weight: 900; color: #ffd700; }
+.result-label { font-size: 18px; color: #aaa; }
+.result-detail { font-size: 15px; color: #ccc; line-height: 1.6; }
+.result-stars { font-size: 40px; letter-spacing: 8px; margin: 8px 0; }
+.play-again-btn {
+  padding: 16px 48px; border: none; border-radius: 16px;
+  background: linear-gradient(135deg, #ff6b9d, #c44dff);
+  color: #fff; font-size: 17px; font-weight: 700; cursor: pointer;
+  margin-top: 12px; transition: transform 0.2s;
+}
+.play-again-btn:active { transform: scale(0.96); }
+</style>
+</head>
+<body>
+
+<!-- ═══ Start Screen ═══ -->
+<div id="start-screen" class="screen active">
+  <h1>花卉猜猜猜</h1>
+  <p>看一朵花，猜它的名字<br>答对答错都能学到花的知识哦</p>
+  <div class="mode-buttons">
+    <button class="mode-btn" onclick="startGame('quick')">
+      <span class="emoji">⚡</span>
+      <span class="label">快速 5 题<small>适合碎片时间</small></span>
+    </button>
+    <button class="mode-btn" onclick="startGame('standard')">
+      <span class="emoji">🌸</span>
+      <span class="label">标准 10 题<small>经典体验</small></span>
+    </button>
+    <button class="mode-btn" onclick="startGame('marathon')">
+      <span class="emoji">🏔️</span>
+      <span class="label">挑战 20 题<small>花卉达人</small></span>
+    </button>
+  </div>
+</div>
+
+<!-- ═══ Game Screen ═══ -->
+<div id="game-screen" class="screen">
+  <div class="game-header">
+    <span class="progress" id="progress-text">1 / 10</span>
+    <span class="score" id="score-text">0 分</span>
+  </div>
+  <div class="progress-bar"><div class="progress-bar-fill" id="progress-bar-fill"></div></div>
+
+  <div class="game-body">
+    <div class="flower-image-wrap">
+      <img id="flower-img" src="" alt="flower">
+    </div>
+    <div class="question-text">这是什么花？</div>
+    <div class="options" id="options"></div>
+  </div>
+
+  <!-- overlays -->
+  <div class="result-overlay" id="result-correct"><span class="result-icon">🎉</span></div>
+  <div class="result-overlay" id="result-wrong"><span class="result-icon">❌</span></div>
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="card-overlay" id="card-overlay">
+    <div class="knowledge-card" id="knowledge-card">
+      <img class="card-image" id="card-image" src="" alt="">
+      <div class="card-body">
+        <div class="card-name-row">
+          <span class="card-name-zh" id="card-name-zh"></span>
+          <span class="card-name-en" id="card-name-en"></span>
+        </div>
+        <div class="card-meta">
+          <div class="card-meta-item"><span class="card-meta-label">花期</span><span class="card-meta-value" id="card-bloom"></span></div>
+          <div class="card-meta-item"><span class="card-meta-label">原产地</span><span class="card-meta-value" id="card-origin"></span></div>
+        </div>
+        <div class="card-floral">
+          <div class="card-floral-label">花语</div>
+          <div class="card-floral-text" id="card-floral"></div>
+        </div>
+        <div class="card-story">
+          <div class="card-story-label">📖 文化小故事</div>
+          <div class="card-story-text" id="card-story"></div>
+        </div>
+        <button class="card-next-btn" id="card-next-btn">下一题 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Result Screen ═══ -->
+<div id="result-screen" class="screen">
+  <div class="result-label">最终成绩</div>
+  <div class="result-score" id="final-score">0</div>
+  <div class="result-stars" id="final-stars"></div>
+  <div class="result-detail" id="final-detail"></div>
+  <button class="play-again-btn" onclick="goHome()">再来一轮</button>
+</div>
+
+<script>
+// ═════════════════════════════════════════════════
+// 花卉数据（63 朵花）
+// ═════════════════════════════════════════════════
+const FLOWERS = [
+  {
+    zh: "牡丹", en: "Peony", file: "牡丹.jpg",
+    bloom: "4-5月", origin: "中国", floral: "富贵荣华、花中之王",
+    story: "武则天冬日醉酒下令百花齐放，百花畏惧纷纷开放，唯牡丹不从，被贬洛阳。谁知牡丹到了洛阳反而开得更盛，从此洛阳牡丹甲天下。"
+  },
+  {
+    zh: "梅花", en: "Plum Blossom", file: "梅花.jpg",
+    bloom: "12-3月", origin: "中国", floral: "坚韧不拔、高洁",
+    story: "王安石写下「墙角数枝梅，凌寒独自开」。梅花在最冷的季节盛放，被视为品格的象征，与兰竹菊并称「四君子」。"
+  },
+  {
+    zh: "菊花", en: "Chrysanthemum", file: "菊花.jpg",
+    bloom: "9-11月", origin: "中国", floral: "隐逸、长寿、高洁",
+    story: "陶渊明「采菊东篱下，悠然见南山」让菊花成了归隐田园的符号。日本将菊花定为皇室家徽，重阳节也有赏菊饮菊花酒的传统。"
+  },
+  {
+    zh: "荷花", en: "Lotus", file: "荷花.jpg",
+    bloom: "6-9月", origin: "亚洲", floral: "出淤泥而不染、清净",
+    story: "周敦颐《爱莲说》：「出淤泥而不染，濯清涟而不妖。」荷花在佛教中代表超脱轮回，佛祖释迦牟尼出生时脚踩七朵莲花。"
+  },
+  {
+    zh: "兰花", en: "Orchid", file: "兰花.jpg",
+    bloom: "2-4月", origin: "中国", floral: "高洁、贤德、淡泊",
+    story: "孔子赞兰「芝兰生于深谷，不以无人而不芳」。兰花是中国文人画的经典题材，郑板桥画兰一生，以兰喻己。"
+  },
+  {
+    zh: "桂花", en: "Osmanthus", file: "桂花.jpg",
+    bloom: "9-10月", origin: "中国", floral: "崇高、美好、吉祥",
+    story: "传说月宫中有一棵五百丈高的桂树，吴刚因犯错被罚砍伐，但桂树随砍随合，永无止境。「蟾宫折桂」后来成了科举高中的代名词。"
+  },
+  {
+    zh: "水仙", en: "Narcissus", file: "水仙.jpg",
+    bloom: "1-3月", origin: "地中海沿岸", floral: "自恋、思念、团圆",
+    story: "希腊神话中少年纳西索斯迷恋自己水中的倒影，最终化为水仙花。而在中国，水仙是春节年花，寓意「金盏银台」。"
+  },
+  {
+    zh: "山茶", en: "Camellia", file: "山茶.jpg",
+    bloom: "1-4月", origin: "中国西南", floral: "理想的爱、谦逊",
+    story: "香奈儿创始人 Coco Chanel 一生钟爱山茶花，将它作为品牌标志。山茶花不像其他花瓣一片片飘落，而是整朵凋谢，被视为壮烈的美。"
+  },
+  {
+    zh: "玫瑰", en: "Rose", file: "玫瑰.jpg",
+    bloom: "4-10月", origin: "中国/波斯", floral: "爱情、热情、美丽",
+    story: "古希腊神话中，爱神阿佛洛狄忒从海中诞生时，大地为她绽放了第一朵玫瑰。不同颜色有不同含义：红色热恋、白色纯洁、黄色友谊。"
+  },
+  {
+    zh: "郁金香", en: "Tulip", file: "郁金香.jpg",
+    bloom: "3-5月", origin: "中亚/土耳其", floral: "博爱、优雅、财富",
+    story: "1637年荷兰发生「郁金香狂热」，一颗稀有球根的价格相当于阿姆斯特丹运河边一栋豪宅。这是人类历史上第一次有记录的经济泡沫。"
+  },
+  {
+    zh: "薰衣草", en: "Lavender", file: "薰衣草.jpg",
+    bloom: "6-8月", origin: "地中海沿岸", floral: "等待爱情、浪漫",
+    story: "普罗旺斯的薰衣草田是全世界最浪漫的风景之一。传说一位少女在等待爱人归来的路边种下薰衣草，紫色花海成了她永恒的等待。"
+  },
+  {
+    zh: "百合", en: "Lily", file: "百合.jpg",
+    bloom: "5-7月", origin: "北半球温带", floral: "纯洁、百年好合",
+    story: "百合名字取「百年好合」之意，是中国婚礼的必备花材。在基督教中，白百合是圣母玛利亚纯洁的象征，又称「圣母之花」。"
+  },
+  {
+    zh: "紫罗兰", en: "Violet", file: "紫罗兰.jpg",
+    bloom: "4-5月", origin: "南欧", floral: "永恒的美、质朴",
+    story: "拿破仑深爱紫罗兰，被流放前对支持者说：「我会在紫罗兰花开的季节回来。」此后紫罗兰成了拿破仑党的秘密标志。"
+  },
+  {
+    zh: "雏菊", en: "Daisy", file: "雏菊.jpg",
+    bloom: "3-6月", origin: "欧洲", floral: "纯真、希望、暗恋",
+    story: "欧洲少女摘雏菊花瓣，一片「他爱我」、一片「他不爱我」，轮流数到最后一片揭晓答案。这个浪漫的占卜游戏流传了几百年。"
+  },
+  {
+    zh: "矢车菊", en: "Cornflower", file: "矢车菊.jpg",
+    bloom: "4-7月", origin: "欧洲", floral: "幸福、优雅、遇见",
+    story: "普鲁士王后路易丝带着孩子逃难时，用矢车菊为孩子们编花冠安抚他们。其中一个孩子后来成为德皇威廉一世，将矢车菊定为国花。"
+  },
+  {
+    zh: "虞美人", en: "Corn Poppy", file: "虞美人.jpg",
+    bloom: "4-6月", origin: "欧亚大陆", floral: "安慰、遗忘、生离死别",
+    story: "相传虞姬在垓下自刎后，鲜血染红的土地上长出了虞美人花。在欧洲，一战后佛兰德斯战场遍地虞美人，成为纪念阵亡将士的象征。"
+  },
+  {
+    zh: "铃兰", en: "Lily of the Valley", file: "铃兰.jpg",
+    bloom: "4-5月", origin: "欧亚大陆", floral: "幸福归来、纯洁",
+    story: "法国每年5月1日铃兰节，人们互赠铃兰表达祝福。传说圣母玛利亚的眼泪落在地上，化为了铃兰。它虽美却全株有毒，被称为「谷中百合」。"
+  },
+  {
+    zh: "紫藤", en: "Wisteria", file: "紫藤.jpg",
+    bloom: "4-5月", origin: "中国/日本", floral: "醉人的恋情、依依不舍",
+    story: "日本足利花卉公园的大紫藤树龄超过150年，紫色花穗如瀑布般垂落，被CNN评为「世界十大梦幻旅行地」。李白写过「紫藤挂云木，花蔓宜阳春」。"
+  },
+  {
+    zh: "天堂鸟", en: "Bird of Paradise", file: "天堂鸟.jpg",
+    bloom: "9-2月", origin: "南非", floral: "自由、吉祥、幸福",
+    story: "天堂鸟花的形状像一只展翅欲飞的热带鸟，因此得名。它是洛杉矶市的市花，象征着这座城市对自由和梦想的追求。"
+  },
+  {
+    zh: "三角梅", en: "Bougainvillea", file: "三角梅.jpg",
+    bloom: "全年", origin: "南美洲", floral: "热情、坚韧、三角恋",
+    story: "深圳人对三角梅再熟悉不过——高架桥上一年四季怒放的就是它。它其实不怕干旱，越「虐」越开花，被花友戏称「贱养之王」。"
+  },
+  {
+    zh: "茉莉", en: "Jasmine", file: "茉莉.jpg",
+    bloom: "5-10月", origin: "印度", floral: "忠贞、尊敬、你是我的",
+    story: "《好一朵美丽的茉莉花》是全世界最知名的中国民歌之一，普契尼将旋律用在歌剧《图兰朵》里。在东南亚，茉莉花串是迎宾最高礼节。"
+  },
+  {
+    zh: "鸡蛋花", en: "Frangipani", file: "鸡蛋花.jpg",
+    bloom: "5-10月", origin: "中美洲", floral: "孕育希望、复活、新生",
+    story: "鸡蛋花在巴厘岛是神圣之花，寺庙供奉和SPA香薰都少不了它。花朵中心黄色渐变到外缘白色，像煎好的鸡蛋，因此得名。"
+  },
+  {
+    zh: "扶桑", en: "Hibiscus", file: "扶桑.jpg",
+    bloom: "全年", origin: "中国南部", floral: "纤细之美、体贴",
+    story: "扶桑又名朱槿、大红花，是马来西亚国花。在夏威夷，女孩把扶桑花戴在左耳表示已有伴侣，戴在右耳表示单身。"
+  },
+  {
+    zh: "鹤望兰", en: "Strelitzia", file: "鹤望兰.jpg",
+    bloom: "9-6月", origin: "南非", floral: "自由、幸福、潇洒",
+    story: "鹤望兰和天堂鸟是近亲，但鹤望兰花色为白色，更显高雅。它的名字来源于英王乔治三世的王后夏洛特，她的娘家姓氏正是 Strelitz。"
+  },
+  {
+    zh: "昙花", en: "Epiphyllum", file: "昙花.jpg",
+    bloom: "6-10月（夜间）", origin: "墨西哥", floral: "短暂的美、刹那永恒",
+    story: "昙花在夜间开放，仅维持3-4小时便凋谢，成语「昙花一现」由此而来。佛经中昙花开放象征祥瑞，三千年一开。"
+  },
+  {
+    zh: "曼珠沙华", en: "Spider Lily", file: "曼珠沙华.jpg",
+    bloom: "8-9月", origin: "中国/日本", floral: "分离、悲伤、死亡之美",
+    story: "曼珠沙华即红色彼岸花。传说花开时叶已落，叶生时花已谢，花与叶永世不能相见。日本传说它开在黄泉路上，指引亡灵。"
+  },
+  {
+    zh: "曼陀罗", en: "Datura", file: "曼陀罗.jpg",
+    bloom: "6-10月", origin: "美洲", floral: "恐怖、敬畏、不可预知的爱",
+    story: "曼陀罗全株有毒，华佗发明的麻沸散据说就以曼陀罗为主要原料。在印度教中，曼陀罗是湿婆神的花，代表毁灭与重生。"
+  },
+  {
+    zh: "月下美人", en: "Queen of the Night", file: "月下美人.jpg",
+    bloom: "夏秋（夜间）", origin: "中美洲", floral: "瞬间的美、稍纵即逝",
+    story: "月下美人与昙花同科，只在月光下绽放，花朵硕大洁白。在台湾和日本，人们会守夜等待它开花，称为「赏月下美人会」。"
+  },
+  {
+    zh: "夜来香", en: "Night Jasmine", file: "夜来香.jpg",
+    bloom: "5-11月", origin: "印度", floral: "危险的快乐、纯洁的心",
+    story: "夜来香在夜间散发浓郁芬芳，用以吸引夜间授粉的飞蛾。但在密闭空间久闻会头晕，所以不宜放在卧室。邓丽君那首《夜来香》让它更添浪漫色彩。"
+  },
+  {
+    zh: "夜百合", en: "Night Lily", file: "夜百合.jpg",
+    bloom: "7-9月", origin: "南美洲", floral: "永不磨灭的爱",
+    story: "夜百合在黄昏时分绽放，花朵洁白硕大，散发甜美幽香。它不畏黑暗，选择在别的花沉睡时独自盛开，像一盏夜间的灯。"
+  },
+  {
+    zh: "黑玫瑰", en: "Black Rose", file: "黑玫瑰.jpg",
+    bloom: "5-6月", origin: "土耳其", floral: "神秘、独立、温柔的真心",
+    story: "自然界中并不存在真正的黑玫瑰，最深色的玫瑰产自土耳其哈尔费蒂小镇，花瓣呈深暗红色，在光线下显得近乎黑色。"
+  },
+  {
+    zh: "罂粟", en: "Poppy", file: "罂粟.jpg",
+    bloom: "4-6月", origin: "地中海沿岸", floral: "遗忘、睡眠、华丽",
+    story: "罂粟之美令人屏息，但它的果实可提取鸦片。两次鸦片战争改变了中国近代史。如今观赏罂粟品种合法种植，药用品种严格管控。"
+  },
+  {
+    zh: "蒲公英", en: "Dandelion", file: "蒲公英.jpg",
+    bloom: "3-8月", origin: "北半球广布", floral: "自由、勇敢、无法停留的爱",
+    story: "每个孩子都吹过蒲公英。它的种子带着小伞随风飘散，能飞行数十公里。在中医中，蒲公英是清热解毒的良药，被称为「尿床草」。"
+  },
+  {
+    zh: "金银花", en: "Honeysuckle", file: "金银花.jpg",
+    bloom: "4-6月", origin: "中国", floral: "真诚的爱、奉献",
+    story: "金银花初开白色后转黄色，一蒂二花，黄白相映，故名金银花。它是中药「银翘解毒片」的主角，疫情期间一度被抢购一空。"
+  },
+  {
+    zh: "野百合", en: "Wild Lily", file: "野百合.jpg",
+    bloom: "5-7月", origin: "中国/日本", floral: "努力、永不放弃",
+    story: "罗大佑写下《野百合也有春天》，林清玄笔下那株长在悬崖上的百合，用花朵证明自己不是杂草。野百合的坚韧让它成为励志的象征。"
+  },
+  {
+    zh: "蓟", en: "Thistle", file: "蓟.jpg",
+    bloom: "6-9月", origin: "欧洲", floral: "独立、严格、报复",
+    story: "苏格兰国花就是蓟。传说维京人夜袭时赤脚踩到蓟的刺，痛叫声惊醒了苏格兰守军，化解了危机。从此蓟成为苏格兰的守护之花。"
+  },
+  {
+    zh: "薄荷花", en: "Mint Flower", file: "薄荷花.jpg",
+    bloom: "7-9月", origin: "地中海沿岸", floral: "美德、再次相遇",
+    story: "希腊神话中，冥后因嫉妒将美丽的仙女曼忒踩入泥土，曼忒化为薄荷，虽被践踏却依然散发芬芳。薄荷的清凉感来自薄荷醇欺骗了温度感受器。"
+  },
+  {
+    zh: "芦苇花", en: "Reed Flower", file: "芦苇花.jpg",
+    bloom: "8-10月", origin: "全球广布", floral: "坚韧、自卑的爱",
+    story: "「蒹葭苍苍，白露为霜。所谓伊人，在水一方。」《诗经》中芦苇是思念与距离感的象征。帕斯卡说「人是一棵会思考的芦苇」。"
+  },
+  {
+    zh: "荇菜", en: "Marshwort", file: "荇菜.jpg",
+    bloom: "5-10月", origin: "东亚", floral: "纯洁的爱情",
+    story: "「关关雎鸠，在河之洲。窈窕淑女，君子好逑。参差荇菜，左右流之。」荇菜是《诗经》开篇第一首中的植物，见证了中国最古老的情歌。"
+  },
+  {
+    zh: "菖蒲", en: "Calamus", file: "菖蒲.jpg",
+    bloom: "5-7月", origin: "亚洲", floral: "信仰、避邪",
+    story: "端午节门上挂菖蒲和艾草是中国延续千年的习俗，据说可以驱邪避瘟。菖蒲也是文人案头清供「四雅」之一，养在水石之间。"
+  },
+  {
+    zh: "萍蓬草", en: "Spatterdock", file: "萍蓬草.jpg",
+    bloom: "5-9月", origin: "北半球", floral: "崇高、纯真的心",
+    story: "萍蓬草与睡莲同科，开出金黄色小花漂浮水面。它的根茎可食用，荒年时曾是救命粮。在日本庭园中，萍蓬草是点缀水景的雅物。"
+  },
+  {
+    zh: "水葫芦花", en: "Water Hyacinth", file: "水葫芦花.jpg",
+    bloom: "7-10月", origin: "南美洲", floral: "希望、远方",
+    story: "水葫芦花开时淡紫素雅，但繁殖力极强，是全球最具破坏力的入侵植物之一。滇池、太湖都曾被它覆盖，被称为「紫色恶魔」。"
+  },
+  {
+    zh: "睡莲", en: "Water Lily", file: "睡莲.jpg",
+    bloom: "6-9月", origin: "全球热带/温带", floral: "纯洁、迎着朝气",
+    story: "莫奈在吉维尼的花园里种下睡莲，画了250幅睡莲系列画作，成为印象派的巅峰之作。莫奈说：「我花了一辈子才学会看这些花。」"
+  },
+  {
+    zh: "格桑花", en: "Gesang Flower", file: "格桑花.jpg",
+    bloom: "7-10月", origin: "青藏高原", floral: "怜取眼前人、幸福",
+    story: "格桑在藏语中意为「美好的时光」。它不是某一种花的学名，而是藏族人民对高原上顽强绽放的花的总称。在海拔三四千米的地方，格桑花是最常见的色彩。"
+  },
+  {
+    zh: "凌霄花", en: "Trumpet Vine", file: "凌霄花.jpg",
+    bloom: "5-8月", origin: "中国", floral: "敬佩、声誉",
+    story: "舒婷在《致橡树》中说「我如果爱你，绝不像攀援的凌霄花，借你的高枝炫耀自己。」让凌霄花背上了「攀附」的名声。但它其实是生命力极强的花。"
+  },
+  {
+    zh: "千屈菜", en: "Bellflower", file: "千屈菜.jpg",
+    bloom: "6-9月", origin: "欧亚大陆", floral: "孤独、等待",
+    story: "千屈菜紫色花穗直立挺拔，常生长在湿地和溪边，成片绽放时如同紫色的海洋。它有很强的水质净化能力，是湿地修复的先锋植物。"
+  },
+  {
+    zh: "吊钟花", en: "Fuchsia", file: "吊钟花.jpg",
+    bloom: "4-12月", origin: "中南美洲", floral: "相信爱情、热烈的心",
+    story: "吊钟花又名倒挂金钟，花朵像一个个小灯笼倒挂在枝头。颜色品种极多，在英国维多利亚时代极受追捧，是花园里的「舞者」。"
+  },
+  {
+    zh: "牵牛花", en: "Morning Glory", file: "牵牛花.jpg",
+    bloom: "6-10月", origin: "美洲", floral: "短暂的爱、虚幻",
+    story: "日语里牵牛花叫「朝顔」，意为清晨的容颜，因为它只在清晨开放。日本夏天的「朝顔市」（牵牛花集市）是江户时代延续至今的风物诗。"
+  },
+  {
+    zh: "火焰树", en: "Flame Tree", file: "火焰树.jpg",
+    bloom: "5-8月", origin: "非洲", floral: "热烈的爱、奔放",
+    story: "火焰树开花时满树橙红色花朵，远观如同一团燃烧的火焰。在马达加斯加，火焰树的花期标志着旱季的结束和雨季的来临。"
+  },
+  {
+    zh: "沙漠玫瑰", en: "Desert Rose", file: "沙漠玫瑰.jpg",
+    bloom: "4-11月", origin: "非洲/阿拉伯", floral: "坚强、不屈",
+    story: "沙漠玫瑰有着膨大的树干，能储存大量水分抵御干旱，在40°C的沙漠中依然能绽放娇艳的粉红花朵。它其实和玫瑰毫无关系，是夹竹桃科植物。"
+  },
+  {
+    zh: "岩石花", en: "Rock Flower", file: "岩石花.jpg",
+    bloom: "3-5月", origin: "高山地区", floral: "顽强、信念",
+    story: "岩石花泛指那些能在岩缝中生长的花卉。它们的根能钻入最细微的石缝，从几乎没有土壤的地方汲取养分。是大自然坚韧生命力的极致体现。"
+  },
+  {
+    zh: "雪绒花", en: "Edelweiss", file: "雪绒花.jpg",
+    bloom: "7-8月", origin: "欧洲阿尔卑斯山", floral: "珍贵、勇气、纯洁",
+    story: "电影《音乐之声》让全世界认识了雪绒花。它生长在海拔1700米以上的高山岩石上，花瓣上覆盖白色绒毛以抵御紫外线和寒冷，是瑞士和奥地利的国花。"
+  },
+  {
+    zh: "雪莲", en: "Snow Lotus", file: "雪莲.jpg",
+    bloom: "7-8月", origin: "中亚高山", floral: "纯白的爱、坚韧",
+    story: "天山雪莲生长在海拔4000米以上的雪线附近，从种子到开花需要5-7年。金庸小说里天山雪莲是疗伤圣药，现实中它确实是珍稀中药材，已被列为国家保护植物。"
+  },
+  {
+    zh: "高山杜鹃", en: "Alpine Rhododendron", file: "高山杜鹃.jpg",
+    bloom: "4-6月", origin: "喜马拉雅/中国西南", floral: "思念、节制",
+    story: "中国西南部的横断山脉是全球杜鹃花物种最丰富的地区。19世纪英国植物猎人从这里带走大量杜鹃品种，如今英国庄园里的杜鹃花几乎都源自中国。"
+  },
+  {
+    zh: "龙舌兰花", en: "Agave Flower", file: "龙舌兰花.jpg",
+    bloom: "一生仅一次", origin: "墨西哥", floral: "奉献、为爱燃尽",
+    story: "龙舌兰生长数十年只为一次开花，花茎可高达10米。开花后母株即死亡，将所有生命能量化为壮观的花序。龙舌兰也是酿造龙舌兰酒的原料。"
+  },
+  {
+    zh: "龙血树花", en: "Dragon Blood Tree Flower", file: "龙血树花.jpg",
+    bloom: "不定期", origin: "也门索科特拉岛", floral: "守护、永恒",
+    story: "龙血树割开树皮会流出深红色树脂，如同「龙血」。索科特拉岛的龙血树群有着外星般的奇幻外观，树龄可达数千年。它开出的小白花朴素而神秘。"
+  },
+  {
+    zh: "仙人掌花", en: "Cactus Flower", file: "仙人掌花.jpg",
+    bloom: "4-6月", origin: "美洲", floral: "坚强、温暖的心",
+    story: "仙人掌浑身是刺，看似拒人千里，开出的花却格外娇嫩绚丽。墨西哥国旗上的雄鹰就站在仙人掌上，仙人掌是墨西哥的灵魂植物。"
+  },
+  {
+    zh: "蝴蝶兰", en: "Phalaenopsis", file: "蝴蝶兰.jpg",
+    bloom: "全年（室内）", origin: "东南亚", floral: "幸福来临、纯洁的爱",
+    story: "蝴蝶兰因花朵像飞舞的蝴蝶而得名，是全球最受欢迎的室内兰花。台湾是蝴蝶兰育种和出口的世界冠军，年出口上亿株。"
+  },
+  {
+    zh: "鬼兰", en: "Ghost Orchid", file: "鬼兰.jpg",
+    bloom: "6-8月", origin: "佛罗里达沼泽", floral: "神秘、可遇不可求",
+    story: "鬼兰没有叶子，悬挂在树上如同幽灵飘浮。电影《改编剧本》和小说《兰花贼》都以寻找鬼兰为线索。它极度稀有，全球野生数量不足2000株。"
+  },
+  {
+    zh: "鸢尾", en: "Iris", file: "鸢尾.jpg",
+    bloom: "4-6月", origin: "地中海沿岸", floral: "使命、爱的信使",
+    story: "鸢尾花是法国国花「鸢尾花饰」的原型（虽然常被误认为百合）。梵高在精神病院期间画了著名的《鸢尾花》，2015年这幅画的估值超过1亿美元。"
+  },
+  {
+    zh: "铁线莲", en: "Clematis", file: "铁线莲.jpg",
+    bloom: "4-10月", origin: "中国/日本", floral: "高洁、美丽的心",
+    story: "铁线莲被誉为「藤本花卉皇后」，品种超过300个，花色从白到深紫无所不有。它在英国花园中的地位堪比月季，是英式花园的灵魂攀援植物。"
+  },
+  {
+    zh: "飞燕草", en: "Delphinium", file: "飞燕草.jpg",
+    bloom: "5-7月", origin: "欧洲/北美", floral: "清明、轻盈、正义",
+    story: "飞燕草的花形像一只只飞翔的燕子，蓝紫色花穗可达一米多高。在英国切尔西花展上，飞燕草墙是最经典的布景之一。"
+  },
+  {
+    zh: "石楠", en: "Hawthorn", file: "石楠.jpg",
+    bloom: "4-5月", origin: "中国", floral: "庄重、孤独",
+    story: "石楠花开时有一种「独特」的气味，在网络上引发了无数段子和讨论。但石楠其实是非常优秀的绿化树种，四季常青，抗污染能力极强。"
+  },
+];
+
+// ═════════════════════════════════════════════════
+// Sound Effects (Web Audio API)
+// ═════════════════════════════════════════════════
+let audioCtx;
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playCorrectSound() {
+  const ctx = getAudioCtx();
+  // cheerful ascending arpeggio
+  const notes = [523.25, 659.25, 783.99, 1046.50]; // C5 E5 G5 C6
+  notes.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.1);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.4);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(ctx.currentTime + i * 0.1);
+    osc.stop(ctx.currentTime + i * 0.1 + 0.4);
+  });
+}
+
+function playWrongSound() {
+  const ctx = getAudioCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(300, ctx.currentTime);
+  osc.frequency.linearRampToValueAtTime(200, ctx.currentTime + 0.3);
+  gain.gain.setValueAtTime(0.1, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(); osc.stop(ctx.currentTime + 0.3);
+}
+
+// ═════════════════════════════════════════════════
+// Confetti
+// ═════════════════════════════════════════════════
+const confettiCanvas = document.getElementById('confetti-canvas');
+const confettiCtx = confettiCanvas.getContext('2d');
+let confettiParticles = [];
+let confettiAnim = null;
+
+function resizeConfetti() {
+  confettiCanvas.width = confettiCanvas.offsetWidth;
+  confettiCanvas.height = confettiCanvas.offsetHeight;
+}
+
+function spawnConfetti() {
+  resizeConfetti();
+  confettiParticles = [];
+  const colors = ['#ff6b9d','#c44dff','#6bbaff','#ffd700','#22c55e','#ff4444','#ff9500'];
+  for (let i = 0; i < 80; i++) {
+    confettiParticles.push({
+      x: Math.random() * confettiCanvas.width,
+      y: Math.random() * confettiCanvas.height * 0.3 - confettiCanvas.height * 0.1,
+      w: Math.random() * 8 + 4,
+      h: Math.random() * 6 + 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      vx: (Math.random() - 0.5) * 4,
+      vy: Math.random() * 3 + 2,
+      rot: Math.random() * Math.PI * 2,
+      rotV: (Math.random() - 0.5) * 0.2,
+      alpha: 1,
+    });
+  }
+  if (confettiAnim) cancelAnimationFrame(confettiAnim);
+  animateConfetti();
+}
+
+function animateConfetti() {
+  confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+  let alive = false;
+  confettiParticles.forEach(p => {
+    if (p.alpha <= 0) return;
+    alive = true;
+    p.x += p.vx; p.y += p.vy; p.vy += 0.1;
+    p.rot += p.rotV;
+    p.alpha -= 0.008;
+    confettiCtx.save();
+    confettiCtx.translate(p.x, p.y);
+    confettiCtx.rotate(p.rot);
+    confettiCtx.globalAlpha = Math.max(0, p.alpha);
+    confettiCtx.fillStyle = p.color;
+    confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    confettiCtx.restore();
+  });
+  if (alive) confettiAnim = requestAnimationFrame(animateConfetti);
+}
+
+// ═════════════════════════════════════════════════
+// Game State
+// ═════════════════════════════════════════════════
+let questions = [];
+let currentQ = 0;
+let score = 0;
+let totalQuestions = 10;
+let answered = false;
+
+const IMG_BASE = 'images/';
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function generateQuestions(count) {
+  const picked = shuffle(FLOWERS).slice(0, count);
+  return picked.map(flower => {
+    // pick 3 wrong answers (different from correct)
+    const wrongs = shuffle(FLOWERS.filter(f => f.zh !== flower.zh)).slice(0, 3);
+    const options = shuffle([flower, ...wrongs]);
+    return { flower, options };
+  });
+}
+
+function startGame(mode) {
+  totalQuestions = mode === 'quick' ? 5 : mode === 'marathon' ? 20 : 10;
+  questions = generateQuestions(totalQuestions);
+  currentQ = 0;
+  score = 0;
+  showScreen('game-screen');
+  renderQuestion();
+}
+
+function renderQuestion() {
+  answered = false;
+  const q = questions[currentQ];
+
+  // update header
+  document.getElementById('progress-text').textContent = `${currentQ + 1} / ${totalQuestions}`;
+  document.getElementById('score-text').textContent = `${score} 分`;
+  document.getElementById('progress-bar-fill').style.width = `${((currentQ) / totalQuestions) * 100}%`;
+
+  // image
+  const img = document.getElementById('flower-img');
+  img.style.transform = 'scale(1.05)';
+  img.src = IMG_BASE + q.flower.file;
+  img.onload = () => { img.style.transform = 'scale(1)'; };
+
+  // options
+  const optionsEl = document.getElementById('options');
+  optionsEl.innerHTML = '';
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.textContent = opt.zh;
+    btn.onclick = () => handleAnswer(i, btn);
+    optionsEl.appendChild(btn);
+  });
+
+  // hide overlays
+  document.getElementById('result-correct').classList.remove('active');
+  document.getElementById('result-wrong').classList.remove('active');
+  document.getElementById('card-overlay').classList.remove('active');
+}
+
+function handleAnswer(idx, btn) {
+  if (answered) return;
+  answered = true;
+
+  const q = questions[currentQ];
+  const isCorrect = q.options[idx].zh === q.flower.zh;
+
+  // disable all buttons
+  document.querySelectorAll('.option-btn').forEach((b, i) => {
+    b.classList.add('disabled');
+    if (q.options[i].zh === q.flower.zh) b.classList.add('reveal-correct');
+  });
+
+  if (isCorrect) {
+    score += 10;
+    document.getElementById('score-text').textContent = `${score} 分`;
+    btn.classList.remove('reveal-correct');
+    btn.classList.add('correct');
+    document.getElementById('result-correct').classList.add('active');
+    playCorrectSound();
+    spawnConfetti();
+  } else {
+    btn.classList.add('wrong');
+    document.getElementById('result-wrong').classList.add('active');
+    playWrongSound();
+  }
+
+  // show knowledge card after a short delay
+  setTimeout(() => {
+    document.getElementById('result-correct').classList.remove('active');
+    document.getElementById('result-wrong').classList.remove('active');
+    showKnowledgeCard(q.flower);
+  }, 1200);
+}
+
+function showKnowledgeCard(flower) {
+  document.getElementById('card-image').src = IMG_BASE + flower.file;
+  document.getElementById('card-name-zh').textContent = flower.zh;
+  document.getElementById('card-name-en').textContent = flower.en;
+  document.getElementById('card-bloom').textContent = flower.bloom;
+  document.getElementById('card-origin').textContent = flower.origin;
+  document.getElementById('card-floral').textContent = flower.floral;
+  document.getElementById('card-story').textContent = flower.story;
+
+  const nextBtn = document.getElementById('card-next-btn');
+  if (currentQ >= totalQuestions - 1) {
+    nextBtn.textContent = '查看成绩 🏆';
+  } else {
+    nextBtn.textContent = '下一题 →';
+  }
+  nextBtn.onclick = nextQuestion;
+
+  document.getElementById('card-overlay').classList.add('active');
+}
+
+function nextQuestion() {
+  currentQ++;
+  if (currentQ >= totalQuestions) {
+    showResult();
+  } else {
+    renderQuestion();
+  }
+}
+
+function showResult() {
+  showScreen('result-screen');
+  const pct = score / (totalQuestions * 10);
+  document.getElementById('final-score').textContent = score;
+
+  let stars = '';
+  if (pct >= 0.9) stars = '⭐⭐⭐';
+  else if (pct >= 0.7) stars = '⭐⭐';
+  else if (pct >= 0.5) stars = '⭐';
+  else stars = '💪';
+  document.getElementById('final-stars').textContent = stars;
+
+  const correct = score / 10;
+  let comment = '';
+  if (pct >= 0.9) comment = `太厉害了！${totalQuestions} 题答对 ${correct} 题，你是花卉达人！`;
+  else if (pct >= 0.7) comment = `不错哦！${totalQuestions} 题答对 ${correct} 题，再接再厉！`;
+  else if (pct >= 0.5) comment = `还行！${totalQuestions} 题答对 ${correct} 题，继续学习吧～`;
+  else comment = `${totalQuestions} 题答对 ${correct} 题，多认识认识花花世界吧！`;
+  document.getElementById('final-detail').textContent = comment;
+}
+
+function goHome() {
+  showScreen('start-screen');
+}
+
+// handle resize
+window.addEventListener('resize', () => {
+  if (confettiCanvas.offsetWidth) resizeConfetti();
+});
+</script>
+</body>
+</html>
